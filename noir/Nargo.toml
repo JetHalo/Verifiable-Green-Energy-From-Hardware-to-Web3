@@ -1,0 +1,11 @@
+[package]
+name = "green_energy_proof"
+type = "bin"
+authors = [""]
+# 编译前把版本对成你装的 Noir(nargo --version);UltraHonk 用 bb 出证明
+# compiler_version = ">=0.34.0"
+
+[dependencies]
+# 注意:新版 Noir 的 sha256 已从 std 移出,需要在这里加依赖,并把代码里
+# std::hash::sha256(...) 改成 sha256::sha256(...)。老版(std 里还有)就不用加。
+# sha256 = { tag = "v0.1.2", git = "https://github.com/noir-lang/sha256" }

@@ -1,0 +1,22 @@
+# secrets — never commit
+.env
+*/.env
+**/.env
+
+# node
+node_modules/
+package-lock.json
+
+# foundry / solidity build
+contracts/out/
+contracts/cache/
+contracts/broadcast/
+contracts/lib/
+
+# noir build + generated prover inputs (derived from device data)
+noir/target/
+noir/Prover.toml
+
+# runtime / local data
+backend/data/
+*.log

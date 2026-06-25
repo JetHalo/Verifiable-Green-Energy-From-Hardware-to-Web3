@@ -1,0 +1,315 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Green Energy Marketplace</title>
+<script src="https://cdn.jsdelivr.net/npm/ethers@6.13.4/dist/ethers.umd.min.js"></script>
+<style>
+  :root{
+    --bg:#0d1117; --panel:#161b22; --panel2:#1c232d; --border:#2a323d;
+    --green:#3ddc84; --green-dim:#2faf68; --text:#e6edf3; --muted:#8b949e;
+    --red:#f85149; --yellow:#d29922;
+  }
+  *{box-sizing:border-box}
+  body{
+    margin:0; background:var(--bg); color:var(--text);
+    font-family:-apple-system,BlinkMacSystemFont,"Segoe UI","PingFang SC","Microsoft YaHei",sans-serif;
+    line-height:1.5; font-size:14px;
+  }
+  .wrap{max-width:980px; margin:0 auto; padding:24px 20px 60px}
+  header{display:flex; align-items:center; justify-content:space-between; flex-wrap:wrap; gap:12px; margin-bottom:24px}
+  h1{font-size:22px; margin:0; font-weight:600}
+  h1 .leaf{color:var(--green)}
+  h2{font-size:15px; margin:0 0 14px; font-weight:600; color:var(--green)}
+  .card{background:var(--panel); border:1px solid var(--border); border-radius:12px; padding:18px 20px; margin-bottom:18px}
+  .row{display:flex; gap:12px; flex-wrap:wrap; align-items:flex-end}
+  .field{display:flex; flex-direction:column; gap:5px; flex:1; min-width:160px}
+  label{font-size:12px; color:var(--muted)}
+  input,select{
+    background:var(--panel2); border:1px solid var(--border); border-radius:8px;
+    color:var(--text); padding:9px 11px; font-size:14px; outline:none; width:100%;
+  }
+  input:focus,select:focus{border-color:var(--green-dim)}
+  button{
+    background:var(--green); color:#06210f; border:none; border-radius:8px;
+    padding:9px 16px; font-size:14px; font-weight:600; cursor:pointer; white-space:nowrap;
+    transition:filter .15s;
+  }
+  button:hover{filter:brightness(1.08)}
+  button:disabled{opacity:.5; cursor:not-allowed}
+  button.ghost{background:transparent; color:var(--green); border:1px solid var(--green-dim)}
+  button.danger{background:transparent; color:var(--red); border:1px solid var(--red)}
+  button.sm{padding:6px 12px; font-size:13px}
+  .pill{font-size:12px; padding:4px 10px; border-radius:20px; background:var(--panel2); border:1px solid var(--border)}
+  .addr{font-family:ui-monospace,Menlo,monospace; font-size:13px}
+  .balance{font-size:40px; font-weight:700; color:var(--green); line-height:1.1}
+  .balance small{font-size:14px; color:var(--muted); font-weight:400; margin-left:6px}
+  table{width:100%; border-collapse:collapse; margin-top:6px}
+  th,td{text-align:left; padding:10px 8px; border-bottom:1px solid var(--border); font-size:13px; vertical-align:middle}
+  th{color:var(--muted); font-weight:500; font-size:12px}
+  td .addr{font-size:12px}
+  .mine{color:var(--green); font-size:11px; margin-left:6px}
+  .buy-cell{display:flex; gap:6px; align-items:center}
+  .buy-cell input{width:80px; padding:6px 8px}
+  #toast{position:fixed; right:20px; bottom:20px; max-width:340px; z-index:99; display:flex; flex-direction:column; gap:8px;}
+  .toast{background:var(--panel2); border:1px solid var(--border); border-left:4px solid var(--green); border-radius:8px; padding:12px 14px; font-size:13px; box-shadow:0 6px 20px rgba(0,0,0,.4); animation:slideIn .2s ease;}
+  .toast.err{border-left-color:var(--red)}
+  .toast.warn{border-left-color:var(--yellow)}
+  @keyframes slideIn{from{transform:translateX(20px);opacity:0}to{transform:translateX(0);opacity:1}}
+  .empty{color:var(--muted); text-align:center; padding:20px; font-size:13px}
+  .topbar-right{display:flex; gap:10px; align-items:center; flex-wrap:wrap}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <h1><span class="leaf">⚡</span> Green Energy Marketplace</h1>
+    <div class="topbar-right">
+      <span class="pill" id="netPill">Not connected</span>
+      <span class="pill addr" id="acctPill">—</span>
+      <button id="connectBtn">Connect Wallet</button>
+    </div>
+  </header>
+
+  <!-- balance -->
+  <div class="card">
+    <h2>My Green Energy Balance</h2>
+    <div style="display:flex;align-items:center;gap:16px">
+      <img id="badge" alt="" style="width:84px;height:84px;border-radius:14px;display:none">
+      <div class="balance"><span id="myBalance">—</span><small>kWh</small></div>
+    </div>
+  </div>
+
+  <!-- list for sale -->
+  <div class="card">
+    <h2>List for Sale</h2>
+    <div class="row">
+      <div class="field">
+        <label>Amount (kWh)</label>
+        <input id="listAmount" type="number" min="1" step="1" placeholder="100">
+      </div>
+      <div class="field">
+        <label>Price per kWh</label>
+        <input id="listPrice" type="number" min="0" step="any" placeholder="0.001">
+      </div>
+      <div class="field" style="flex:0 0 120px">
+        <label>Unit</label>
+        <select id="priceUnit">
+          <option value="ether">ETH / kWh</option>
+          <option value="gwei">Gwei / kWh</option>
+          <option value="wei">Wei / kWh</option>
+        </select>
+      </div>
+      <button id="listBtn">List</button>
+    </div>
+  </div>
+
+  <!-- market -->
+  <div class="card">
+    <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:6px">
+      <h2 style="margin:0">Active Listings</h2>
+      <button id="refreshBtn" class="ghost sm">Refresh</button>
+    </div>
+    <table>
+      <thead>
+        <tr><th style="width:50px">#</th><th>Seller</th><th style="width:90px">Remaining (kWh)</th><th style="width:170px">Price</th><th style="width:200px">Action</th></tr>
+      </thead>
+      <tbody id="listingsBody">
+        <tr><td colspan="5" class="empty">Connect wallet to view</td></tr>
+      </tbody>
+    </table>
+  </div>
+</div>
+
+<div id="toast"></div>
+
+<script>
+const { ethers } = window;
+
+// deployed contract addresses (Base Sepolia)
+const TOKEN_ADDR  = '0xa1299F4ADceF1da0Ff0c468633c1E1CcAdb7Acca';
+const MARKET_ADDR = '0xcBBa5A0e152ED5bACa73e566bBAcBd930dd56f6d';
+
+const TOKEN_ABI = [
+  "function balanceOf(address account, uint256 id) view returns (uint256)",
+  "function setApprovalForAll(address operator, bool approved)",
+  "function isApprovedForAll(address account, address operator) view returns (bool)"
+];
+const MARKET_ABI = [
+  "function list(uint256 amount, uint256 pricePerUnit) returns (uint256)",
+  "function buy(uint256 id, uint256 buyAmount) payable",
+  "function cancel(uint256 id)",
+  "function listings(uint256) view returns (address seller, uint256 amount, uint256 pricePerUnit, bool active)",
+  "function nextId() view returns (uint256)"
+];
+const TOKEN_ID = 0n;
+
+// clean little sun badge (no text)
+const BADGE_SVG = 'data:image/svg+xml;utf8,' + encodeURIComponent(
+  '<svg xmlns="http://www.w3.org/2000/svg" width="120" height="120" viewBox="0 0 120 120">'+
+  '<defs><radialGradient id="bg" cx="50%" cy="42%" r="65%"><stop offset="0" stop-color="#10503a"/><stop offset="1" stop-color="#0b1f18"/></radialGradient></defs>'+
+  '<rect width="120" height="120" rx="28" fill="url(#bg)"/>'+
+  '<rect x="6" y="6" width="108" height="108" rx="24" fill="none" stroke="#3ddc84" stroke-opacity="0.6" stroke-width="2"/>'+
+  '<g stroke="#ffd24a" stroke-width="5" stroke-linecap="round">'+
+    '<line x1="60" y1="22" x2="60" y2="34"/><line x1="60" y1="86" x2="60" y2="98"/>'+
+    '<line x1="22" y1="60" x2="34" y2="60"/><line x1="86" y1="60" x2="98" y2="60"/>'+
+    '<line x1="34.5" y1="34.5" x2="42.5" y2="42.5"/><line x1="77.5" y1="77.5" x2="85.5" y2="85.5"/>'+
+    '<line x1="85.5" y1="34.5" x2="77.5" y2="42.5"/><line x1="42.5" y1="77.5" x2="34.5" y2="85.5"/>'+
+  '</g>'+
+  '<circle cx="60" cy="60" r="18" fill="#ffd24a"/></svg>');
+
+let provider, signer, myAddr;
+const $ = id => document.getElementById(id);
+function toast(msg, type){
+  const el = document.createElement('div');
+  el.className = 'toast' + (type ? ' ' + type : '');
+  el.textContent = msg;
+  $('toast').appendChild(el);
+  setTimeout(()=>{ el.style.opacity='0'; el.style.transition='opacity .3s'; setTimeout(()=>el.remove(),300); }, 5000);
+}
+function short(a){ return a ? a.slice(0,6)+'…'+a.slice(-4) : '—'; }
+function errMsg(e){ return e?.shortMessage || e?.reason || e?.info?.error?.message || e?.message || String(e); }
+function getToken(){ return new ethers.Contract(TOKEN_ADDR, TOKEN_ABI, signer || provider); }
+function getMarket(){ return new ethers.Contract(MARKET_ADDR, MARKET_ABI, signer || provider); }
+
+async function connect(){
+  if(!window.ethereum){ toast('MetaMask not detected','err'); return; }
+  try{
+    provider = new ethers.BrowserProvider(window.ethereum);
+    await provider.send('eth_requestAccounts', []);
+    signer = await provider.getSigner();
+    myAddr = await signer.getAddress();
+    const net = await provider.getNetwork();
+    $('netPill').textContent = 'Base Sepolia';
+    $('acctPill').textContent = short(myAddr);
+    $('connectBtn').textContent = 'Connected';
+    await refreshAll();
+  }catch(e){ toast('Connection failed: ' + errMsg(e), 'err'); }
+}
+if(window.ethereum){
+  window.ethereum.on?.('accountsChanged', ()=>location.reload());
+  window.ethereum.on?.('chainChanged', ()=>location.reload());
+}
+
+async function refreshBalance(){
+  try{
+    if(!myAddr) return;
+    const bal = await getToken().balanceOf(myAddr, TOKEN_ID);
+    $('myBalance').textContent = bal.toString();
+    const badge = $('badge');
+    if(bal > 0n){ badge.src = BADGE_SVG; badge.style.display = 'block'; }
+    else{ badge.style.display = 'none'; }
+  }catch(e){ $('myBalance').textContent = '—'; $('badge').style.display = 'none'; }
+}
+
+async function doList(){
+  if(!signer){ toast('Connect wallet first','warn'); return; }
+  const amtStr = $('listAmount').value.trim();
+  const priceStr = $('listPrice').value.trim();
+  if(!amtStr || Number(amtStr) <= 0){ toast('Enter a valid amount','warn'); return; }
+  if(!priceStr || Number(priceStr) < 0){ toast('Enter a valid price','warn'); return; }
+  let amount, pricePerUnit;
+  try{
+    amount = BigInt(Math.trunc(Number(amtStr)));
+    pricePerUnit = ethers.parseUnits(priceStr, $('priceUnit').value);
+  }catch(e){ toast('Conversion failed: ' + errMsg(e),'err'); return; }
+  if(pricePerUnit <= 0n){ toast('Price rounds to 0, raise it','warn'); return; }
+
+  const btn = $('listBtn'); btn.disabled = true; btn.textContent='Processing…';
+  try{
+    const token = getToken(), market = getMarket();
+    const approved = await token.isApprovedForAll(myAddr, MARKET_ADDR);
+    if(!approved){
+      toast('First listing: approving…','warn');
+      const txA = await token.setApprovalForAll(MARKET_ADDR, true);
+      await txA.wait();
+      toast('Approved ✓');
+    }
+    toast('Submitting listing…');
+    const tx = await market.list(amount, pricePerUnit);
+    await tx.wait();
+    toast('Listed ✓');
+    $('listAmount').value=''; $('listPrice').value='';
+    await refreshAll();
+  }catch(e){ toast('Listing failed: ' + errMsg(e),'err'); }
+  finally{ btn.disabled=false; btn.textContent='List'; }
+}
+
+function fmtPrice(wei){
+  const eth = ethers.formatEther(wei);
+  const gwei = ethers.formatUnits(wei, 'gwei');
+  return `${eth} ETH<br><span style="color:var(--muted);font-size:11px">${gwei} gwei</span>`;
+}
+
+async function refreshListings(){
+  const body = $('listingsBody');
+  if(!provider){ body.innerHTML = `<tr><td colspan="5" class="empty">Connect wallet to view</td></tr>`; return; }
+  body.innerHTML = `<tr><td colspan="5" class="empty">Loading…</td></tr>`;
+  try{
+    const market = getMarket();
+    const next = await market.nextId();
+    const rows = [];
+    for(let i=1n; i < next; i++){
+      let lst; try{ lst = await market.listings(i); }catch(_){ continue; }
+      const [seller, amount, price, active] = lst;
+      if(!active || amount === 0n) continue;
+      rows.push({ id:i, seller, amount, price });
+    }
+    if(rows.length === 0){ body.innerHTML = `<tr><td colspan="5" class="empty">No active listings</td></tr>`; return; }
+    body.innerHTML = '';
+    for(const r of rows){
+      const isMine = myAddr && r.seller.toLowerCase() === myAddr.toLowerCase();
+      const tr = document.createElement('tr');
+      const actionCell = isMine
+        ? `<button class="danger sm" data-cancel="${r.id}">Cancel</button>`
+        : `<div class="buy-cell"><input type="number" min="1" max="${r.amount}" step="1" placeholder="kWh" data-buyamt="${r.id}"><button class="sm" data-buy="${r.id}">Buy</button></div>`;
+      tr.innerHTML = `<td>#${r.id}</td><td class="addr">${short(r.seller)}${isMine?'<span class="mine">(you)</span>':''}</td><td>${r.amount}</td><td>${fmtPrice(r.price)}</td><td>${actionCell}</td>`;
+      body.appendChild(tr);
+    }
+    body.querySelectorAll('[data-buy]').forEach(b=>{ b.onclick = ()=>doBuy(BigInt(b.dataset.buy)); });
+    body.querySelectorAll('[data-cancel]').forEach(b=>{ b.onclick = ()=>doCancel(BigInt(b.dataset.cancel)); });
+  }catch(e){ body.innerHTML = `<tr><td colspan="5" class="empty">Load failed: ${errMsg(e)}</td></tr>`; }
+}
+
+async function doBuy(id){
+  if(!signer){ toast('Connect wallet first','warn'); return; }
+  const input = document.querySelector(`[data-buyamt="${id}"]`);
+  const amtStr = input ? input.value.trim() : '';
+  if(!amtStr || Number(amtStr) <= 0){ toast('Enter amount to buy','warn'); return; }
+  try{
+    const market = getMarket();
+    const buyAmount = BigInt(Math.trunc(Number(amtStr)));
+    const [seller, amount, price, active] = await market.listings(id);
+    if(!active){ toast('Listing no longer active','warn'); await refreshListings(); return; }
+    if(buyAmount > amount){ toast('Exceeds remaining ('+amount+' kWh)','warn'); return; }
+    const value = buyAmount * price;
+    toast(`Buying #${id}: ${buyAmount} kWh for ${ethers.formatEther(value)} ETH …`);
+    const tx = await market.buy(id, buyAmount, { value });
+    await tx.wait();
+    toast('Purchased ✓');
+    await refreshAll();
+  }catch(e){ toast('Purchase failed: ' + errMsg(e),'err'); }
+}
+
+async function doCancel(id){
+  if(!signer){ toast('Connect wallet first','warn'); return; }
+  try{
+    toast('Cancelling listing #'+id+' …');
+    const tx = await getMarket().cancel(id);
+    await tx.wait();
+    toast('Cancelled ✓');
+    await refreshAll();
+  }catch(e){ toast('Cancel failed: ' + errMsg(e),'err'); }
+}
+
+async function refreshAll(){ await refreshBalance(); await refreshListings(); }
+
+$('connectBtn').onclick = connect;
+$('listBtn').onclick = doList;
+$('refreshBtn').onclick = ()=>{ if(!signer){ toast('Connect wallet first','warn'); return; } refreshAll(); };
+
+if(window.ethereum && window.ethereum.selectedAddress){ connect(); }
+</script>
+</body>
+</html>

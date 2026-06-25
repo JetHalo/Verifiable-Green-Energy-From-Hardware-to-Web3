@@ -1,0 +1,238 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Green Energy</title>
+<script src="https://cdn.jsdelivr.net/npm/ethers@6.13.4/dist/ethers.umd.min.js"></script>
+<style>
+  :root{--bg:#0f1117;--card:#1b1f2a;--line:#2c3242;--txt:#e8eaed;--muted:#9aa3b2;--green:#3ddc84;--blue:#4aa3ff;--yellow:#ffd24a;}
+  *{box-sizing:border-box;}
+  body{margin:0 auto;max-width:880px;background:var(--bg);color:var(--txt);font-family:-apple-system,"Segoe UI",sans-serif;padding:22px;line-height:1.5;}
+  .top{display:flex;align-items:center;justify-content:space-between;margin-bottom:20px;}
+  h1{font-size:22px;margin:0;}
+  .grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:12px;margin-bottom:16px;}
+  .card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:14px;}
+  .card .label{color:var(--muted);font-size:12px;}
+  .card .val{font-size:28px;font-weight:700;margin-top:4px;}
+  .card .unit{font-size:13px;color:var(--muted);font-weight:400;}
+  .big{color:var(--green);}
+  button{background:var(--green);color:#08160d;border:none;border-radius:12px;padding:12px 20px;font-size:15px;font-weight:700;cursor:pointer;}
+  button.ghost{background:transparent;color:var(--muted);border:1px solid var(--line);}
+  button.wallet{padding:10px 16px;font-size:14px;}
+  button:active{opacity:.85;}
+  #mintBox{background:var(--card);border:1px solid var(--green);border-radius:14px;padding:16px;margin-top:14px;display:none;}
+  #mintBox.show{display:block;}
+  .step{font-size:14px;margin:6px 0;}
+  .step .done{color:var(--green);} .step .now{color:var(--yellow);}
+  .panel{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:14px;margin-top:18px;}
+  .panel h2{font-size:15px;margin:0 0 10px;}
+  table{width:100%;border-collapse:collapse;font-size:13px;}
+  th,td{padding:8px 6px;text-align:right;border-bottom:1px solid var(--line);white-space:nowrap;}
+  th:first-child,td:first-child{text-align:left;}
+  th{color:var(--muted);font-weight:600;}
+  td.amt{color:var(--green);font-weight:700;}
+  .ok{color:var(--green);font-weight:600;} .pend{color:var(--yellow);}
+  .copysig{font-family:ui-monospace,monospace;color:var(--blue);cursor:pointer;border-bottom:1px dashed var(--blue);}
+  .empty{color:var(--muted);font-size:13px;}
+  /* NFT card */
+  #nft{display:none;margin-bottom:16px;}
+  #nft.show{display:flex;gap:16px;align-items:center;background:var(--card);border:1px solid var(--green);border-radius:16px;padding:16px;}
+  #nft img{width:120px;height:120px;border-radius:12px;}
+  #nft .bal{font-size:40px;font-weight:800;color:var(--green);line-height:1;}
+  #nft .balsub{color:var(--muted);font-size:13px;margin-top:6px;}
+  #nft a{color:var(--blue);font-size:12px;text-decoration:none;}
+</style>
+</head>
+<body>
+  <div class="top">
+    <h1>🌞 Green Energy</h1>
+    <button id="walletBtn" class="wallet ghost">Connect Wallet</button>
+  </div>
+
+  <div id="nft">
+    <img id="nftImg" alt="">
+    <div>
+      <div><span class="bal" id="nftBal">0</span> <span style="color:var(--muted)">kWh</span></div>
+      <div class="balsub">Green Energy Credit · 1 kWh = 1 unit</div>
+      <a id="nftLink" target="_blank">View on explorer ↗</a>
+    </div>
+  </div>
+
+  <div class="grid">
+    <div class="card"><div class="label">Total Generated</div><div class="val big"><span id="total">–</span><span class="unit"> kWh</span></div></div>
+    <div class="card"><div class="label">Today</div><div class="val"><span id="day">–</span><span class="unit"> kWh</span></div></div>
+    <div class="card"><div class="label">Power</div><div class="val"><span id="power">–</span><span class="unit"> W</span></div></div>
+    <div class="card"><div class="label">Total Minted</div><div class="val"><span id="mintedTotal">–</span><span class="unit"> kWh</span></div></div>
+  </div>
+
+  <button id="mintBtn">🪙 Mint NFT</button>
+  <div id="mintBox"></div>
+
+  <div class="panel">
+    <h2>Mint History</h2>
+    <table>
+      <thead><tr><th>NFT</th><th>From</th><th>To</th><th>kWh</th><th>Status</th><th>Tx</th></tr></thead>
+      <tbody id="mintRows"><tr><td class="empty" colspan="6">None yet</td></tr></tbody>
+    </table>
+  </div>
+
+  <div class="panel">
+    <h2>Device Data</h2>
+    <table>
+      <thead><tr><th>Time</th><th>Device</th><th>Verified</th><th>Signature</th><th>Total</th><th>Day</th><th>Power</th><th>Voltage</th><th>Current</th></tr></thead>
+      <tbody id="readRows"><tr><td class="empty" colspan="9">Waiting for device data…</td></tr></tbody>
+    </table>
+  </div>
+
+<script>
+const CREDIT = '0xa1299F4ADceF1da0Ff0c468633c1E1CcAdb7Acca';
+const CHAIN_ID = '0x14a34';        // Base Sepolia 84532
+const EXPLORER = 'https://sepolia.basescan.org/address/';
+const box = document.getElementById('mintBox');
+function hhmmss(t){ try{ return new Date(t).toLocaleTimeString('en-GB',{hour12:false}); }catch(e){ return ''; } }
+function short(s){ return s ? (s.slice(0,10)+'…') : '—'; }
+function sleep(ms){ return new Promise(r=>setTimeout(r,ms)); }
+
+// ---------- connect wallet + show NFT ----------
+let account = null;
+async function ensureChain(){
+  try{ await ethereum.request({ method:'wallet_switchEthereumChain', params:[{ chainId:CHAIN_ID }] }); }
+  catch(e){
+    if(e.code===4902){ await ethereum.request({ method:'wallet_addEthereumChain', params:[{
+      chainId:CHAIN_ID, chainName:'Base Sepolia', nativeCurrency:{name:'ETH',symbol:'ETH',decimals:18},
+      rpcUrls:['https://sepolia.base.org'], blockExplorerUrls:['https://sepolia.basescan.org'] }] }); }
+  }
+}
+async function connectWallet(){
+  if(!window.ethereum){ alert('Please install MetaMask'); return; }
+  [account] = await ethereum.request({ method:'eth_requestAccounts' });
+  await ensureChain();
+  document.getElementById('walletBtn').textContent = account.slice(0,6)+'…'+account.slice(-4);
+  loadNft();
+}
+async function loadNft(){
+  if(!account) return;
+  // balanceOf(account, 0)
+  const data = '0x00fdd58e' + account.slice(2).padStart(64,'0') + '0'.padStart(64,'0');
+  const hex = await ethereum.request({ method:'eth_call', params:[{ to:CREDIT, data }, 'latest'] });
+  const bal = parseInt(hex,16) || 0;
+  document.getElementById('nftBal').textContent = bal;
+  document.getElementById('nftImg').src = NFT_SVG;
+  document.getElementById('nftLink').href = EXPLORER + CREDIT;
+  document.getElementById('nft').classList.add('show');
+}
+document.getElementById('walletBtn').onclick = connectWallet;
+
+// clean little sun badge (no text)
+const NFT_SVG = 'data:image/svg+xml;utf8,' + encodeURIComponent(
+  '<svg xmlns="http://www.w3.org/2000/svg" width="120" height="120" viewBox="0 0 120 120">'+
+  '<defs><radialGradient id="bg" cx="50%" cy="42%" r="65%"><stop offset="0" stop-color="#10503a"/><stop offset="1" stop-color="#0b1f18"/></radialGradient></defs>'+
+  '<rect width="120" height="120" rx="28" fill="url(#bg)"/>'+
+  '<rect x="6" y="6" width="108" height="108" rx="24" fill="none" stroke="#3ddc84" stroke-opacity="0.6" stroke-width="2"/>'+
+  '<g stroke="#ffd24a" stroke-width="5" stroke-linecap="round">'+
+    '<line x1="60" y1="22" x2="60" y2="34"/><line x1="60" y1="86" x2="60" y2="98"/>'+
+    '<line x1="22" y1="60" x2="34" y2="60"/><line x1="86" y1="60" x2="98" y2="60"/>'+
+    '<line x1="34.5" y1="34.5" x2="42.5" y2="42.5"/><line x1="77.5" y1="77.5" x2="85.5" y2="85.5"/>'+
+    '<line x1="85.5" y1="34.5" x2="77.5" y2="42.5"/><line x1="42.5" y1="77.5" x2="34.5" y2="85.5"/>'+
+  '</g>'+
+  '<circle cx="60" cy="60" r="18" fill="#ffd24a"/></svg>');
+
+// ---------- refresh data ----------
+async function refresh(){
+  try{
+    const rs = await (await fetch('/readings')).json();
+    const latest = rs[0];
+    if(latest){
+      document.getElementById('total').textContent = Math.floor(latest.total_kwh ?? 0);
+      document.getElementById('day').textContent   = (latest.day_kwh ?? 0);
+      document.getElementById('power').textContent = (latest.pv_power ?? 0);
+    }
+    document.getElementById('readRows').innerHTML = rs.length
+      ? rs.slice(0,12).map(x=>`<tr><td>${hhmmss(x.time)}</td><td>${x.device_id ?? '—'}</td><td>${x.verified===true?'✅':x.verified===false?'❌':'—'}</td><td>${x.signature ? `<span class="copysig" data-s="${x.signature}">${x.signature.slice(0,6)}…${x.signature.slice(-4)}</span>` : '—'}</td><td>${Math.floor(x.total_kwh ?? 0)}</td><td>${x.day_kwh ?? 0}</td><td>${x.pv_power ?? 0}</td><td>${x.pv_voltage ?? 0}</td><td>${x.pv_current ?? 0}</td></tr>`).join('')
+      : '<tr><td class="empty" colspan="9">Waiting for device data…</td></tr>';
+
+    const nfts = await (await fetch('/nfts')).json();
+    const N = nfts.length;
+    document.getElementById('mintedTotal').textContent = nfts.reduce((s,n)=>s+(n.amount||0),0);
+    document.getElementById('mintRows').innerHTML = N
+      ? nfts.map((n,i)=>`<tr><td>#${N - i}</td><td>${n.from_kwh}</td><td>${n.to_kwh}</td><td class="amt">+${n.amount}</td><td class="${n.status==='minted'?'ok':'pend'}">${n.status==='minted'?'✅ Minted':'Pending'}</td><td>${n.base_tx_hash?`<a href="https://sepolia.basescan.org/tx/${n.base_tx_hash}" target="_blank" rel="noopener noreferrer" style="color:var(--blue)">${n.base_tx_hash.slice(0,6)}…${n.base_tx_hash.slice(-4)} ↗</a>`:'—'}</td></tr>`).join('')
+      : '<tr><td class="empty" colspan="6">None yet</td></tr>';
+  }catch(e){}
+}
+
+// ---------- mint flow (REAL: proof -> zkVerify -> on-chain mint) ----------
+const MINT_ABI = ["function mint(uint256 aggregationId, bytes32 leaf, bytes32[] merklePath, uint256 leafCount, uint256 index, bytes32 deviceKeyHash, uint256 fromKwh, uint256 toKwh)"];
+const STEP_LABEL = { proving:'① Generating ZK proof…', submitting:'② Submitting to zkVerify…', aggregating:'③ Aggregating & posting to Base…' };
+
+document.getElementById('mintBtn').onclick = async ()=>{
+  box.classList.add('show');
+  const plan = await (await fetch('/mint/plan')).json();
+  if(plan.error){ box.innerHTML = `⚠️ ${plan.error}`; return; }
+  if(!plan.amount || plan.amount <= 0){ box.innerHTML = '⚠️ No new energy to mint'; return; }
+  box.innerHTML = `
+    <div class="step">Mint <b>${plan.from}</b> → <b>${plan.to}</b> kWh, total <b style="color:var(--green)">${plan.amount}</b> kWh</div>
+    <div style="margin-top:10px"><button id="confirmBtn">Confirm</button> <button id="cancelBtn" class="ghost">Cancel</button></div>`;
+  document.getElementById('cancelBtn').onclick = ()=> box.classList.remove('show');
+  document.getElementById('confirmBtn').onclick = ()=> runMint(plan);
+};
+
+async function runMint(plan){
+  // need wallet for the on-chain mint tx
+  if(!window.ethereum){ box.innerHTML = '⚠️ Please install MetaMask'; return; }
+  if(!account){ await connectWallet(); }
+
+  // 1) start backend job (real proof + zkVerify aggregation)
+  box.innerHTML = `<div class="step"><span class="now">① Generating ZK proof…</span></div>`;
+  const start = await (await fetch('/mint/start',{ method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify({ deviceId:'SP1216-01' }) })).json();
+  if(start.error){ box.innerHTML = `⚠️ ${start.error}`; return; }
+  const jobId = start.jobId;
+
+  // 2) poll until aggregated (or error)
+  let tuple = null, lastStep = '';
+  while(true){
+    await sleep(4000);
+    const j = await (await fetch('/mint/status?jobId='+jobId)).json();
+    if(j.step === 'error'){ box.innerHTML += `<div class="step">❌ ${j.error}</div>`; return; }
+    if(j.step !== lastStep && STEP_LABEL[j.step]){
+      if(lastStep) box.querySelector('.now')?.classList.replace('now','done');
+      box.innerHTML += `<div class="step"><span class="now">${STEP_LABEL[j.step]}</span></div>`;
+      lastStep = j.step;
+    }
+    if(j.step === 'aggregated'){ tuple = j.tuple; break; }
+  }
+  box.querySelector('.now')?.classList.replace('now','done');
+  box.innerHTML += `<div class="step"><span class="done">③ Verified & on Base ✅ (agg #${tuple.aggregationId})</span></div>
+                    <div class="step"><span class="now">④ Confirm mint in your wallet…</span></div>`;
+
+  // 3) real on-chain mint via MetaMask
+  try{
+    const provider = new ethers.BrowserProvider(window.ethereum);
+    const signer = await provider.getSigner();
+    const c = new ethers.Contract(plan.credit, MINT_ABI, signer);
+    const tx = await c.mint(tuple.aggregationId, tuple.leaf, tuple.merklePath, tuple.leafCount, tuple.index, plan.deviceKeyHash, plan.from, plan.to);
+    box.querySelector('.now')?.classList.replace('now','done');
+    box.innerHTML += `<div class="step"><span class="now">⑤ Minting on Base…</span></div>`;
+    const rc = await tx.wait();
+    box.querySelector('.now')?.classList.replace('now','done');
+    const link = `https://sepolia.basescan.org/tx/${rc.hash}`;
+    box.innerHTML += `<div class="step"><span class="done">✅ Minted +${plan.amount} kWh</span> · <a href="${link}" target="_blank" rel="noopener noreferrer" style="color:var(--blue)">${rc.hash.slice(0,8)}… ↗</a></div>`;
+    // 4) record real tx in DB
+    await fetch('/mint/record',{ method:'POST', headers:{'Content-Type':'application/json'},
+      body:JSON.stringify({ deviceId:'SP1216-01', from:plan.from, to:plan.to, amount:plan.amount, aggregationId:tuple.aggregationId, txHash:rc.hash }) });
+    refresh(); loadNft();
+  }catch(e){
+    box.innerHTML += `<div class="step">❌ ${e.shortMessage || e.message || e}</div>`;
+  }
+}
+
+document.getElementById('readRows').addEventListener('click', async (e) => {
+  const el = e.target.closest('.copysig'); if (!el || !el.dataset.s) return;
+  try { await navigator.clipboard.writeText(el.dataset.s); const t = el.textContent; el.textContent = 'Copied✓'; setTimeout(() => el.textContent = t, 1000); } catch (_) {}
+});
+
+refresh(); setInterval(refresh, 3000);
+if(window.ethereum && ethereum.selectedAddress){ account = ethereum.selectedAddress; document.getElementById('walletBtn').textContent = account.slice(0,6)+'…'+account.slice(-4); loadNft(); }
+</script>
+</body>
+</html>

@@ -1,0 +1,13 @@
+{
+  "name": "solar-zk-server",
+  "version": "0.1.0",
+  "description": "接收 ESP32 太阳能发电数据 → 存 Postgres → (待补)ZK → zkVerify → Base 铸 NFT",
+  "main": "server.js",
+  "scripts": {
+    "start": "node server.js"
+  },
+  "dependencies": {
+    "express": "^4.19.2",
+    "pg": "^8.12.0"
+  }
+}
