@@ -71,6 +71,30 @@ directly. The **ATECC608 private key never leaves the chip**. Never commit a rea
 
 ---
 
+## Hardware — Bill of Materials (BOM)
+
+What you need to reproduce the physical side (no prices).
+
+| # | Item | Notes |
+|---|---|---|
+| 1 | Off-grid all-in-one inverter (1.6 kW / 12 V) | **must choose the RS485 option** when ordering |
+| 2 | Solar panels — **LONGi LR8-48HGD-440M, 440 W × 2** | wire the two **in series** (≥ 60–76 V) so the inverter's MPPT starts |
+| 3 | **LiFePO4 battery, 12 V** | must be 12 V to match the SP-1216 |
+| 4 | PV cable + MC4 connectors + fuse | panel ↔ inverter ↔ battery |
+| 5 | **ESP32** dev board (CH340, Type-C) | built-in WiFi, no extra module needed |
+| 6 | TTL ↔ RS485 module (**MAX485**) | pick the **auto-direction** type (simpler wiring/code) |
+| 7 | **ATECC608** signing module | ask the seller to **pre-solder the header pins** |
+| 8 | Female-female DuPont / jumper wires | connect ESP32 / MAX485 / ATECC608 |
+| 9 | Breadboard | solder-free, keeps connections stable |
+| 10 | USB-C cable | for flashing the firmware |
+| 11 | Cloud server / any host (optional) | runs the backend; can also run locally |
+
+**Wiring note:** the battery main loop carries up to ~**120 A**, so use **25 mm²** wire with crimped **cable lugs**.
+
+**Not needed:** a WiFi module (the ESP32 has WiFi) or a separate meter (the inverter meters and exposes the data over RS485).
+
+---
+
 ## 1. Backend — how to start
 
 The backend stores everything in **PostgreSQL** (database `solar_zk`): every signed reading
